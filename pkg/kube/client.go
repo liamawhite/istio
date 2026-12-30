@@ -81,6 +81,7 @@ import (
 	"istio.io/api/label"
 	clientextensions "istio.io/client-go/pkg/apis/extensions/v1alpha1"
 	clientnetworking "istio.io/client-go/pkg/apis/networking/v1"
+	clientnetworkingalpha1 "istio.io/client-go/pkg/apis/networking/v1alpha1"
 	clientnetworkingalpha "istio.io/client-go/pkg/apis/networking/v1alpha3"
 	clientnetworkingbeta "istio.io/client-go/pkg/apis/networking/v1beta1"
 	clientsecurity "istio.io/client-go/pkg/apis/security/v1"
@@ -1565,6 +1566,7 @@ func istioScheme() *runtime.Scheme {
 	utilruntime.Must(clientnetworking.AddToScheme(scheme))
 	utilruntime.Must(clientnetworkingbeta.AddToScheme(scheme))
 	utilruntime.Must(clientnetworkingalpha.AddToScheme(scheme))
+	utilruntime.Must(clientnetworkingalpha1.AddToScheme(scheme))
 	utilruntime.Must(clientsecurity.AddToScheme(scheme))
 	utilruntime.Must(clientsecuritybeta.AddToScheme(scheme))
 	utilruntime.Must(clienttelemetry.AddToScheme(scheme))

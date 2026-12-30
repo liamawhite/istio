@@ -38,6 +38,7 @@ rules:
     - destinationrules/status
     - envoyfilters/status
     - gateways/status
+    - inboundtrafficpolicies/status
     - peerauthentications/status
     - proxyconfigs/status
     - requestauthentications/status

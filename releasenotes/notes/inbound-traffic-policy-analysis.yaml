@@ -1,0 +1,8 @@
+apiVersion: release-notes/v2
+kind: feature
+area: traffic-management
+releaseNotes:
+  - |
+    **Added** `istioctl analyze` diagnostics for unsupported InboundTrafficPolicy attachments
+    and statically identifiable HTTP and port applicability problems. When in-cluster analysis
+    is enabled, diagnostic codes are also reported through the existing generic Istio status.

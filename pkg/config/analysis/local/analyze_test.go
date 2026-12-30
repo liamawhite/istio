@@ -26,6 +26,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"istio.io/api/label"
+	clientnetworking "istio.io/client-go/pkg/apis/networking/v1alpha1"
 	"istio.io/istio/pilot/pkg/model"
 	"istio.io/istio/pkg/config"
 	"istio.io/istio/pkg/config/analysis"
@@ -33,9 +34,11 @@ import (
 	"istio.io/istio/pkg/config/analysis/msg"
 	"istio.io/istio/pkg/config/mesh"
 	"istio.io/istio/pkg/config/resource"
+	"istio.io/istio/pkg/config/schema/collections"
 	"istio.io/istio/pkg/config/schema/gvk"
 	"istio.io/istio/pkg/kube"
 	"istio.io/istio/pkg/kube/controllers"
+	"istio.io/istio/pkg/kube/kclient/clienttest"
 	"istio.io/istio/pkg/test"
 	"istio.io/istio/pkg/test/util/assert"
 )
@@ -418,4 +421,34 @@ func TestIsIstioConfigMap(t *testing.T) {
 			assert.Equal(t, test.expect, isIstioConfigMap(test.obj))
 		})
 	}
+}
+
+func TestInboundTrafficPolicyRevisionFiltering(t *testing.T) {
+	client := kube.NewFakeClient()
+	clienttest.MakeCRD(t, client, collections.InboundTrafficPolicy.GroupVersionResource())
+	for _, revision := range []string{"a", "b"} {
+		_, err := client.Istio().NetworkingV1alpha1().InboundTrafficPolicies("app").Create(context.Background(), &clientnetworking.InboundTrafficPolicy{
+			ObjectMeta: metav1.ObjectMeta{Name: revision, Labels: map[string]string{label.IoIstioRev.Name: revision}},
+		}, metav1.CreateOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var names []string
+	analyzer := &testAnalyzer{
+		inputs: []config.GroupVersionKind{gvk.InboundTrafficPolicy},
+		fn: func(ctx analysis.Context) {
+			ctx.ForEach(gvk.InboundTrafficPolicy, func(r *resource.Instance) bool {
+				names = append(names, r.Metadata.FullName.Name.String())
+				return true
+			})
+		},
+	}
+	source := NewSourceAnalyzer(analysis.Combine("itp-revision", analyzer), "", "istio-system", nil)
+	source.AddRunningKubeSourceWithRevision(client, "a", false)
+	_, err := source.Analyze(test.NewStop(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assert.Equal(t, names, []string{"a"})
 }
