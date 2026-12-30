@@ -1,0 +1,606 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  labels:
+    istio.io/use-waypoint: wp
+  name: inherited
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: remote
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: istio
+spec:
+  controllerName: istio.io/gateway-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: istio-waypoint
+spec:
+  controllerName: istio.io/mesh-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: other
+spec:
+  controllerName: example.com/controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: wp
+  namespace: default
+spec:
+  gatewayClassName: istio-waypoint
+  listeners:
+  - name: mesh
+    port: 15008
+    protocol: HBONE
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: wp
+  namespace: inherited
+spec:
+  gatewayClassName: istio-waypoint
+  listeners:
+  - name: mesh
+    port: 15008
+    protocol: HBONE
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: other
+  namespace: default
+spec:
+  gatewayClassName: other
+  listeners:
+  - name: mesh
+    port: 15008
+    protocol: HBONE
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ingress
+  namespace: default
+spec:
+  gatewayClassName: istio
+  listeners:
+  - name: http
+    port: 80
+    protocol: HTTP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: unknown
+  namespace: default
+spec:
+  gatewayClassName: custom
+  listeners:
+  - name: mesh
+    port: 15008
+    protocol: HBONE
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: cross
+  namespace: remote
+spec:
+  gatewayClassName: istio-waypoint
+  listeners:
+  - allowedRoutes:
+      namespaces:
+        from: All
+    name: mesh
+    port: 15008
+    protocol: HBONE
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: deny-cross
+  namespace: remote
+spec:
+  gatewayClassName: istio-waypoint
+  listeners:
+  - name: mesh
+    port: 15008
+    protocol: HBONE
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  labels:
+    istio.io/waypoint-for: workload
+  name: workload
+  namespace: default
+spec:
+  gatewayClassName: istio-waypoint
+  listeners:
+  - name: mesh
+    port: 15008
+    protocol: HBONE
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: plain
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    istio.io/use-waypoint: wp
+  name: enrolled
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    istio.io/use-waypoint: wp
+  name: future-scale-zero
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inherited
+  namespace: inherited
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    istio.io/use-waypoint: none
+  name: opt-out
+  namespace: inherited
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    istio.io/use-waypoint: cross
+    istio.io/use-waypoint-namespace: remote
+  name: cross
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    istio.io/use-waypoint: deny-cross
+    istio.io/use-waypoint-namespace: remote
+  name: deny-cross
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    istio.io/use-waypoint: workload
+  name: workload
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    istio.io/use-waypoint: absent
+  name: missing-wp
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: incomplete
+  namespace: unknown
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: ingress
+    gateway.networking.k8s.io/gateway-name: ingress
+  name: ingress-pod
+  namespace: default
+spec:
+  containers:
+  - image: app
+    name: app
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: waypoint
+    gateway.istio.io/managed: istio.io-mesh-controller
+    gateway.networking.k8s.io/gateway-name: wp
+  name: wp-pod
+  namespace: default
+spec:
+  containers:
+  - image: app
+    name: app
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: waypoint
+    gateway.istio.io/managed: istio.io-mesh-controller
+    gateway.networking.k8s.io/gateway-name: wp
+  name: wp-pod-2
+  namespace: default
+spec:
+  containers:
+  - image: app
+    name: app
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: sidecar
+  name: sidecar
+  namespace: default
+spec:
+  containers:
+  - image: app
+    name: app
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: missing-service
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: absent
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: missing-gateway
+  namespace: default
+spec:
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: absent
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: waypoint-gateway
+  namespace: default
+spec:
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: wp
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: other-controller
+  namespace: default
+spec:
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: other
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: unknown-class
+  namespace: default
+spec:
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: unknown
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: service-needs-waypoint
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: plain
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: enrolled-service
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: enrolled
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: scaled-to-zero
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: future-scale-zero
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: namespace-enrollment
+  namespace: inherited
+spec:
+  targetRefs:
+  - kind: Service
+    name: inherited
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: opt-out
+  namespace: inherited
+spec:
+  targetRefs:
+  - kind: Service
+    name: opt-out
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: cross-namespace
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: cross
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: cross-denied
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: deny-cross
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: workload-only
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: workload
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: waypoint-missing
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: missing-wp
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: incomplete-namespace
+  namespace: unknown
+spec:
+  targetRefs:
+  - kind: Service
+    name: incomplete
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: partial-references
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: enrolled
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: wp
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: ingress-selector
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: ingress
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: waypoint-selector
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: waypoint
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: sidecar-selector
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: sidecar
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: zero-match
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: future
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: namespace-isolation
+  namespace: inherited
+spec:
+  selector:
+    matchLabels:
+      app: ingress
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: namespace-default
+  namespace: default
+spec: {}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: canary
+  namespace: default
+  labels:
+    istio.io/use-waypoint: absent-primary
+    istio.io/use-waypoint-canary: wp
+spec:
+  ports: [{name: http, port: 80}]
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: canary-is-inconclusive
+  namespace: default
+spec:
+  targetRefs: [{kind: Service, name: canary}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: custom-binding
+  namespace: remote
+  annotations:
+    ambient.istio.io/waypoint-inbound-binding: PROXY/15009
+spec:
+  gatewayClassName: istio-waypoint
+  listeners:
+  - name: proxy
+    port: 15009
+    protocol: istio.io/PROXY
+    allowedRoutes:
+      namespaces: {from: All}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: custom-binding
+  namespace: default
+  labels:
+    istio.io/use-waypoint: custom-binding
+    istio.io/use-waypoint-namespace: remote
+spec:
+  ports: [{name: http, port: 80}]
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: custom-binding-is-inconclusive
+  namespace: default
+spec:
+  targetRefs: [{kind: Service, name: custom-binding}]

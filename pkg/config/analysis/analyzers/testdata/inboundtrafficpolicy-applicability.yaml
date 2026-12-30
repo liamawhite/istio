@@ -1,0 +1,661 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: istio
+spec:
+  controllerName: istio.io/gateway-controller
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mixed
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+  - name: tcp
+    port: 90
+    protocol: TCP
+    targetPort: 9090
+  selector:
+    app: sidecar
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tcp
+  namespace: default
+spec:
+  ports:
+  - name: tcp
+    port: 90
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sniffed
+  namespace: default
+spec:
+  ports:
+  - name: auto
+    port: 81
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: named
+  namespace: default
+spec:
+  ports:
+  - name: http
+    port: 82
+    protocol: TCP
+    targetPort: web
+  selector:
+    app: sidecar
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: secure
+  namespace: default
+spec:
+  ports:
+  - name: https
+    port: 443
+    protocol: TCP
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: sidecar
+  name: sidecar
+  namespace: default
+spec:
+  containers:
+  - image: app
+    name: app
+    ports:
+    - containerPort: 8082
+      name: web
+      protocol: TCP
+---
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata:
+  name: ingress
+  namespace: default
+spec:
+  ingress:
+  - defaultEndpoint: 127.0.0.1:8083
+    port:
+      name: http
+      number: 8083
+      protocol: HTTP
+  workloadSelector:
+    labels:
+      app: sidecar
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: https
+  namespace: default
+spec:
+  gatewayClassName: istio
+  listeners:
+  - name: https
+    port: 443
+    protocol: HTTPS
+    tls:
+      certificateRefs:
+      - name: cert
+      mode: Terminate
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: passthrough
+  namespace: default
+spec:
+  gatewayClassName: istio
+  listeners:
+  - name: tls
+    port: 443
+    protocol: TLS
+    tls:
+      mode: Passthrough
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: mixed
+  namespace: default
+spec:
+  gatewayClassName: istio
+  listeners:
+  - name: http
+    port: 80
+    protocol: HTTP
+  - name: tcp
+    port: 9000
+    protocol: TCP
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: mixed-valid
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  targetRefs:
+  - kind: Service
+    name: mixed
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: service-port
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 80
+  targetRefs:
+  - kind: Service
+    name: mixed
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: target-port-wrong
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 8080
+  targetRefs:
+  - kind: Service
+    name: mixed
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: tcp-only
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  targetRefs:
+  - kind: Service
+    name: tcp
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: tcp-explicit
+  namespace: default
+spec:
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 90
+  targetRefs:
+  - kind: Service
+    name: mixed
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: sniffed
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  targetRefs:
+  - kind: Service
+    name: sniffed
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: secure
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  targetRefs:
+  - kind: Service
+    name: secure
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: gateway-https
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: https
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: gateway-passthrough
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: passthrough
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: gateway-port
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 80
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: mixed
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: gateway-port-missing
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 8080
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: mixed
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: disabled-override
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - port:
+      number: 80
+  targetRefs:
+  - kind: Service
+    name: mixed
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: empty-compressors
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors: []
+  targetRefs:
+  - kind: Service
+    name: mixed
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: workload-port
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 8080
+  selector:
+    matchLabels:
+      app: sidecar
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: workload-tcp
+  namespace: default
+spec:
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 9090
+  selector:
+    matchLabels:
+      app: sidecar
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: named-target
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 8082
+  selector:
+    matchLabels:
+      app: sidecar
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: sidecar-ingress
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 8083
+  selector:
+    matchLabels:
+      app: sidecar
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: unknown-workload-port
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 12345
+  selector:
+    matchLabels:
+      app: sidecar
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: zero-workloads
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 12345
+  selector:
+    matchLabels:
+      app: future
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: namespace-default
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 12345
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: multi-target-union
+  namespace: default
+spec:
+  http:
+    compression:
+      response:
+        compressors:
+        - gzip: {}
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 443
+  targetRefs:
+  - kind: Service
+    name: mixed
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: https
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: classic
+  name: classic
+  namespace: default
+spec:
+  containers:
+  - image: proxy
+    name: proxy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: classic
+  namespace: default
+spec:
+  ports:
+  - name: tcp
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+  selector:
+    app: classic
+---
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: classic
+  namespace: default
+spec:
+  selector:
+    app: classic
+  servers:
+  - hosts:
+    - '*'
+    port:
+      name: http
+      number: 80
+      protocol: HTTP
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: classic-gateway-protocol
+  namespace: default
+spec:
+  portLevelSettings:
+  - http:
+      compression:
+        response:
+          compressors:
+          - gzip: {}
+    port:
+      number: 8080
+  selector:
+    matchLabels:
+      app: classic
+
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: tcp-disable-all
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: tcp
+  http:
+    compression:
+      response:
+        compressors: [{gzip: {}}]
+  portLevelSettings:
+  - port: {number: 90}
+---
+apiVersion: networking.istio.io/v1alpha1
+kind: InboundTrafficPolicy
+metadata:
+  name: tcp-unused-override
+  namespace: default
+spec:
+  targetRefs:
+  - kind: Service
+    name: tcp
+  http:
+    compression:
+      response:
+        compressors: [{gzip: {}}]
+  portLevelSettings:
+  - port: {number: 91}

@@ -26,6 +26,7 @@ import (
 	"istio.io/istio/pkg/config/analysis/analyzers/envoyfilter"
 	"istio.io/istio/pkg/config/analysis/analyzers/externalcontrolplane"
 	"istio.io/istio/pkg/config/analysis/analyzers/gateway"
+	"istio.io/istio/pkg/config/analysis/analyzers/inboundtrafficpolicy"
 	"istio.io/istio/pkg/config/analysis/analyzers/injection"
 	"istio.io/istio/pkg/config/analysis/analyzers/k8sgateway"
 	"istio.io/istio/pkg/config/analysis/analyzers/multicluster"
@@ -59,6 +60,8 @@ func All() []analysis.Analyzer {
 		&gateway.CertificateAnalyzer{},
 		&gateway.SecretAnalyzer{},
 		&gateway.ConflictingGatewayAnalyzer{},
+		&inboundtrafficpolicy.AttachmentAnalyzer{},
+		&inboundtrafficpolicy.ApplicabilityAnalyzer{},
 		&injection.Analyzer{},
 		&injection.ImageAnalyzer{},
 		&injection.ImageAutoAnalyzer{},

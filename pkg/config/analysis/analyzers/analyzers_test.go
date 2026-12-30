@@ -35,6 +35,7 @@ import (
 	"istio.io/istio/pkg/config/analysis/analyzers/envoyfilter"
 	"istio.io/istio/pkg/config/analysis/analyzers/externalcontrolplane"
 	"istio.io/istio/pkg/config/analysis/analyzers/gateway"
+	"istio.io/istio/pkg/config/analysis/analyzers/inboundtrafficpolicy"
 	"istio.io/istio/pkg/config/analysis/analyzers/injection"
 	"istio.io/istio/pkg/config/analysis/analyzers/k8sgateway"
 	"istio.io/istio/pkg/config/analysis/analyzers/maturity"
@@ -74,6 +75,43 @@ type testCase struct {
 // * Expected messages are in the format {msg.ValidationMessageType, "<ResourceKind>/<Namespace>/<ResourceName>"}.
 //   - Note that if Namespace is omitted in the input YAML, it will be skipped here.
 var testGrid = []testCase{
+	{
+		name:       "InboundTrafficPolicy attachment",
+		inputFiles: []string{"testdata/inboundtrafficpolicy-attachment.yaml"},
+		analyzer:   &inboundtrafficpolicy.AttachmentAnalyzer{},
+		expected: []message{
+			{msg.ReferencedResourceNotFound, "InboundTrafficPolicy default/missing-service"},
+			{msg.ReferencedResourceNotFound, "InboundTrafficPolicy default/missing-gateway"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/waypoint-gateway"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/other-controller"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/service-needs-waypoint"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy inherited/opt-out"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/cross-denied"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/workload-only"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/waypoint-missing"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/partial-references"},
+			{msg.IneffectiveSelector, "InboundTrafficPolicy default/ingress-selector"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/waypoint-selector"},
+		},
+	},
+
+	{
+		name:       "InboundTrafficPolicy applicability",
+		inputFiles: []string{"testdata/inboundtrafficpolicy-applicability.yaml"},
+		analyzer:   &inboundtrafficpolicy.ApplicabilityAnalyzer{},
+		expected: []message{
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/target-port-wrong"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/tcp-only"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/tcp-explicit"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/secure"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/gateway-passthrough"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/gateway-port-missing"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/workload-tcp"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/tcp-unused-override"},
+			{msg.IneffectivePolicy, "InboundTrafficPolicy default/tcp-unused-override"},
+		},
+	},
+
 	{
 		name: "misannoted",
 		inputFiles: []string{
